@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 
+import android.graphics.Path;
+
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -30,10 +32,11 @@ public class Auto extends OpMode {
     private static final double RTOLERANCE = 5; // Arbitrary
 
     // Tunable P
-    private final double P = 1.0 / 20.0;
+    private double P = 1.0;
     // Rotation Factor
-    private final double R = 2 * 12.0 / 360.0;
-
+    private double R = 1.0;
+    private final double DIFFERENCE = 435.0 / 312.0;
+    private boolean isRobot2 = false;
     private Mode mode;
     private Drivetrain drivetrain;
     private Intake intake;
@@ -82,8 +85,32 @@ public class Auto extends OpMode {
             telemetry.addLine("Parking Auto is selected");
             mode = Mode.PARK;
         }
+        if (gamepad1.backWasPressed() || gamepad2.backWasPressed()){
+            isRobot2 = !isRobot2;
+            intake.reverse();
+            drivetrain.reverse();
+            if (isRobot2) {
+                P = DIFFERENCE;
+                R = DIFFERENCE;
+                telemetry.addLine("Robot is: Robot 2");
+            } else {
+                P = 1.0;
+                R = 1.0;
+                telemetry.addLine("Robot is: Robot 1");
+            }
+        }
+        if (gamepad1.dpadUpWasPressed() || gamepad2.dpadUpWasPressed()) {
+            P *= 1.1;
+            R *= 1.1;
+            telemetry.addLine("Power increased by 10%, is currently: " + P);
+        }
+        if (gamepad1.dpadDownWasPressed() || gamepad2.dpadDownWasPressed()) {
+            P /= 1.1;
+            R /= 1.1;
+            telemetry.addLine("Power decreased by 10%, is currently: " + P);
+        }
         // Toggle auto
-        if (gamepad1.backWasPressed() || gamepad2.backWasPressed()) {
+        if (gamepad1.startWasPressed() || gamepad2.startWasPressed()) {
             switch (mode) {
                 case PARK:
                     mode = Mode.LEAVE;
@@ -113,18 +140,21 @@ public class Auto extends OpMode {
                 queue.add(new Task(1000, 1500, Task.Type.TRANSLATE, 0, 0.1));
                 break;
             case PARK:
-                queue.add(new Task(1000, 1750, Task.Type.TRANSLATE, 0, 0.07));
+                queue.add(new Task(1000, 2000, Task.Type.TRANSLATE, 0, 0.07));
                 queue.add(new Task(11000, 12000, Task.Type.TRANSLATE, 0, -0.05));
                 break;
             case SHOOT:
-                queue.add(new Task(0, 1000, Task.Type.TRANSLATE, -0.05, 0));
-                queue.add(new Task(1000, 6000, Task.Type.LAUNCH, 0.7, 2));
-                queue.add(new Task(6500, 7250, Task.Type.TRANSLATE, -0.1, 0));
-                queue.add(new Task(7500, 9250, Task.Type.TRANSLATE, 0, 0.1));
-                queue.add(new Task(9500, 10000, Task.Type.TRANSLATE, -0.1, 0));
+                queue.add(new Task(0, 5000, Task.Type.LAUNCH, 0.8, 2));
+                queue.add(new Task(5000, 5500, Task.Type.TRANSLATE, 0, 0.1));
+                queue.add(new Task(6000, 8500, Task.Type.TRANSLATE, -0.1, 0));
+                queue.add(new Task(9000, 9500, Task.Type.TRANSLATE, 0, -0.1));
+                queue.add(new Task(10000, 10500, Task.Type.TRANSLATE, 0.1, 0));
+                queue.add(new Task(11000, 12500, Task.Type.TRANSLATE, 0, 0.2));
+                queue.add(new Task(13000, 14000, Task.Type.TRANSLATE, -0.1, 0.1));
+                queue.add(new Task(14250, 15000, Task.Type.TRANSLATE, 0.1, 0));
                 break;
             case INTAKE:
-                queue.add(new Task(0, 5000, Task.Type.LAUNCH, 0.77, 2));
+                queue.add(new Task(0, 5000, Task.Type.LAUNCH, 0.8, 2));
                 queue.add(new Task(5500, 6000, Task.Type.ROTATE, 0.1, 0));
                 queue.add(new Task(5500, 7000, Task.Type.TRANSLATE, -0.75, -0.2));
                 queue.add(new Task(7500, 8000, Task.Type.ROTATE, -0.1, 0));
@@ -146,50 +176,55 @@ public class Auto extends OpMode {
 
         if (!queue.isEmpty()) {
             Task task = queue.peek();
-
-            switch (task.type) {
-                case TRANSLATE:
-                    double x = task.target;
-                    double y = task.target2;
-                    if (timer.milliseconds() > task.end) {
-                        queue.remove();
-                    } else {
-                        controls.translationXPower = clamp(x);
-                        controls.translationYPower = clamp(y);
-                    }
-                    if (intake != null) {
-                        intake.spin(1);
-                    }
-                    break;
-                case ROTATE:
-                    double error = task.target;
-                    if (error > 180) error -= 360;
-                    if (error < -180) error += 360;
-                    if (timer.milliseconds() > task.end) {
-                        queue.remove();
-                    } else {
-                        controls.rotationPower = clamp(error * R);
-                    }
-                    break;
-                case LAUNCH:
-                    if (intake != null && launcher != null) {
-                        int phase = launcherPhase(task, timer.milliseconds());
-                        if (phase == 0) {
-                            launcher.spin(task.target);
-                        } else if (phase <= task.target2) {
-                            launcher.spin(task.target);
-                            ramp.spin(1);
-                        } else {
-                            launcher.abort();
+            if (task == null || timer.milliseconds() < task.begin) {
+                controls.translationXPower = 0;
+                controls.translationYPower = 0;
+                controls.rotationPower = 0;
+            } else {
+                switch (task.type) {
+                    case TRANSLATE:
+                        double x = task.target;
+                        double y = task.target2;
+                        if (timer.milliseconds() > task.end) {
                             queue.remove();
+                        } else {
+                            controls.translationXPower = clamp(x);
+                            controls.translationYPower = clamp(y);
                         }
-                    }
-                    break;
-                default:
-                    controls.translationXPower = 0;
-                    controls.translationYPower = 0;
-                    controls.rotationPower = 0;
-                    break;
+                        if (intake != null) {
+                            intake.spin(1);
+                        }
+                        break;
+                    case ROTATE:
+                        double error = task.target;
+                        if (error > 180) error -= 360;
+                        if (error < -180) error += 360;
+                        if (timer.milliseconds() > task.end) {
+                            queue.remove();
+                        } else {
+                            controls.rotationPower = clamp(error * R);
+                        }
+                        break;
+                    case LAUNCH:
+                        if (intake != null && launcher != null) {
+                            int phase = launcherPhase(task, timer.milliseconds());
+                            if (phase == 0) {
+                                launcher.spin(task.target);
+                            } else if (phase <= task.target2) {
+                                launcher.spin(task.target);
+                                ramp.spin(1);
+                            } else {
+                                launcher.abort();
+                                queue.remove();
+                            }
+                        }
+                        break;
+                    default:
+                        controls.translationXPower = 0;
+                        controls.translationYPower = 0;
+                        controls.rotationPower = 0;
+                        break;
+                }
             }
         } else {
             if (intake != null) {
@@ -217,6 +252,6 @@ public class Auto extends OpMode {
     }
 
     private double clamp(double error) {
-        return Math.min(Math.max(error, -1), 1);
+        return Math.min(Math.max(error * P, -1), 1);
     }
 }

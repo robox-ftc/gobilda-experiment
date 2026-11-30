@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles;
 import org.firstinspires.ftc.teamcode.devices.Drivetrain;
@@ -34,8 +35,11 @@ public class TeleOp extends OpMode {
     private GoBildaPinpointDriver pinpoint;
     private VisionPortal visionPortal;
     private AprilTagProcessor aprilTag;
-    private final double TOLERANCE = 0.05;
-    private final double SHOOTING_FRACTION = 0.5; // a bit lower
+    private boolean isRobot2 = false;
+    private final double TOLERANCE = 0.1;
+    private final double DISTANCE = 50.0;
+    private final double DISTANCE_TOLERANCE = 1.0 / 50;
+    private double SHOOTING_FRACTION = 0.5; // a bit lower
     private boolean color = true; // true: blue, false: red
     private int padOneDirection = 1;
     private int padTwoDirection = 1;
@@ -54,6 +58,10 @@ public class TeleOp extends OpMode {
             launcher = new Launcher(hardwareMap, telemetry);
             intake = new Intake(hardwareMap, telemetry);
             ramp = new Ramp(hardwareMap, telemetry);
+            if (isRobot2) {
+                intake.reverse();
+                drivetrain.reverse();
+            }
             telemetry.addData("Status: ", "Motors Initialized");
         } catch (Exception e) {
             telemetry.addData("Error: ", e.toString());
@@ -77,8 +85,8 @@ public class TeleOp extends OpMode {
                     .setDrawCubeProjection(true)
                     .setDrawTagOutline(true)
                     .setCameraPose(
-                            new Position(DistanceUnit.INCH, 0, 5, 14, time),
-                            new YawPitchRollAngles(AngleUnit.DEGREES, 0, 45, 0, time))
+                            new Position(DistanceUnit.INCH, 5, 5, 14, time),
+                            new YawPitchRollAngles(AngleUnit.DEGREES, 0, 50, 0, time))
                     .build();
             visionPortal = new VisionPortal.Builder()
                     .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
@@ -105,6 +113,26 @@ public class TeleOp extends OpMode {
             color = false;
             telemetry.addLine("Team RED is selected.");
         }
+        if (gamepad1.dpadUpWasPressed() || gamepad2.dpadUpWasPressed()) {
+            SHOOTING_FRACTION *= 1.05;
+            telemetry.addLine("Power increased by 5%, is currently: " + SHOOTING_FRACTION);
+        }
+        if (gamepad1.dpadDownWasPressed() || gamepad2.dpadDownWasPressed()) {
+            SHOOTING_FRACTION /= 1.05;
+            telemetry.addLine("Power decreased by 5%, is currently: " + SHOOTING_FRACTION);
+        }
+        if (gamepad1.backWasPressed() || gamepad2.backWasPressed()){
+            isRobot2 = !isRobot2;
+            intake.reverse();
+            drivetrain.reverse();
+            if (isRobot2) {
+                SHOOTING_FRACTION = 0.5;
+                telemetry.addLine("Robot is: Robot 2");
+            } else {
+                SHOOTING_FRACTION = 0.5;
+                telemetry.addLine("Robot is: Robot 1");
+            }
+        }
         telemetry.update();
     }
 
@@ -124,49 +152,86 @@ public class TeleOp extends OpMode {
         // This is the global readings.
         double heading = 0;
         try {
+            if (gamePadReading.backWasPressed){
+                isRobot2 = !isRobot2;
+                intake.reverse();
+                drivetrain.reverse();
+                if (isRobot2) {
+                    telemetry.addLine("Robot is: Robot 2");
+                } else {
+                    telemetry.addLine("Robot is: Robot 1");
+                }
+            }
+        } catch (Exception ignored) {
+            telemetry.addLine("Robot Swapping Failed");
+        }
+        try {
             gamePadReading.update(gamepad1, gamepad2);
             heading = pinpoint.getHeading(AngleUnit.DEGREES);
             pinpoint.update();
         } catch (Exception ignored) {}
-        double d = getLocation(true);
-        double a = getLocation(false);
+        double y = Double.MAX_VALUE;
+        double d = Double.MAX_VALUE;
+        double a = Double.MAX_VALUE;
+        try {
+            ArrayList<AprilTagDetection> currentDetections = aprilTag.getDetections();
+            for (AprilTagDetection detection : currentDetections) {
+                if (detection.ftcPose != null) {
+                    d = Math.min(d, detection.ftcPose.x);
+                    y = Math.min(y, detection.ftcPose.y);
+                    a = Math.min(a, detection.ftcPose.x);
+                }
+            }
+        } catch (Exception ignored) {
+            d = 0;
+            a = 0;
+            y = 0;
+        }
+        if (d == Double.MAX_VALUE) {
+            d = 0;
+            a = 0;
+            y = 0;
+        }
         DrivetrainControls driveControls = DrivetrainControls.readControls(gamePadReading);
         LauncherControls launcherControls = LauncherControls.readControls(gamePadReading);
-        double intakePower = gamePadReading.bButton ? -0.5 : gamePadReading.rightTrigger;
-        if (gamePadReading.backWasPressed) {
+        double intakePower = gamePadReading.rightBumper ? 1 : gamePadReading.rightTrigger;
+        if (gamePadReading.bButton) {
+            intakePower = -1;
+        }
+        if (gamePadReading.xWasPressed) {
             try {
-                pinpoint.resetPosAndIMU();
+                pinpoint.setHeading(0, AngleUnit.DEGREES);
+                pinpoint.setPosX(0, DistanceUnit.INCH);
+                pinpoint.setPosY(0, DistanceUnit.INCH);
             } catch (Exception ignored) {}
         }
         if (gamePadReading.yButton) {
             try {
                 driveControls.translationXPower = clamp(d * TOLERANCE);
+                driveControls.translationYPower = clamp((y - DISTANCE) * DISTANCE_TOLERANCE);
             } catch (Exception ignored) {}
         }
         if (gamePadReading.aButton) {
             try {
-                driveControls.rotationPower = -clamp(a * TOLERANCE);
-            } catch (Exception ignored) {}
-        }
-        if (gamePadReading.dPadUp) {
-            try {
-                driveControls.rotationPower = -clamp(angle(heading) * TOLERANCE);
+                if (isRobot2) {
+                    driveControls.rotationPower = clamp(a * TOLERANCE);
+                } else {
+                    driveControls.rotationPower = -clamp(a * TOLERANCE);
+                }
             } catch (Exception ignored) {}
         }
         if (gamePadReading.dPadRight) {
             try {
-                driveControls.rotationPower = clamp(angle(90 - heading) * TOLERANCE);
+                driveControls.rotationPower = clamp(angle(0 - heading) * TOLERANCE);
             } catch (Exception ignored) {}
         }
-        if (gamePadReading.dPadDown) {
-            try {
-                driveControls.rotationPower = clamp(angle(180 - heading) * TOLERANCE);
-            } catch (Exception ignored) {}
+        if (gamepad1.dpadUpWasPressed() || gamepad2.dpadUpWasPressed()) {
+            SHOOTING_FRACTION *= 1.05;
+            telemetry.addLine("Power increased by 5%, is currently: " + SHOOTING_FRACTION);
         }
-        if (gamePadReading.dPadLeft) {
-            try {
-                driveControls.rotationPower = clamp(angle(270 - heading) * TOLERANCE);
-            } catch (Exception ignored) {}
+        if (gamepad1.dpadDownWasPressed() || gamepad2.dpadDownWasPressed()) {
+            SHOOTING_FRACTION /= 1.05;
+            telemetry.addLine("Power decreased by 5%, is currently: " + SHOOTING_FRACTION);
         }
         if (gamePadReading.leftBumper) {
             launcherControls.wheelPower = 1;
@@ -183,7 +248,7 @@ public class TeleOp extends OpMode {
             launcher.run(launcherControls);
             ramp.run(launcherControls);
         }
-        intake.run(Math.max(intakePower, launcherControls.intake));
+        intake.run(intakePower);
         drivetrain.run(driveControls);
         if (pinpoint != null) {
             telemetry.addData("X", pinpoint.getPosX(DistanceUnit.INCH));
@@ -203,25 +268,8 @@ public class TeleOp extends OpMode {
         return heading;
     }
 
-    private double getLocation(boolean location) {
-        double min = 1000000;
-        try {
-            ArrayList<AprilTagDetection> currentDetections = aprilTag.getDetections();
-            for (AprilTagDetection detection : currentDetections) {
-                if (detection.ftcPose != null) {
-                    min = Math.min(min, location ? detection.ftcPose.x : detection.ftcPose.yaw);
-                }
-            }
-        } catch (Exception ignored) {}
-        if (min == 1000000) {
-            return 0;
-        } else {
-            return min;
-        }
-    }
-
     public double clamp(double x) {
-        if (Math.abs(x) < TOLERANCE) {
+        if (Math.abs(x / 2.0) < TOLERANCE) {
             return 0;
         }
         return Math.max(Math.min(x, 1), -1);

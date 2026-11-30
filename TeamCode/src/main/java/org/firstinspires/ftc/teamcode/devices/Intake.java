@@ -25,6 +25,13 @@ public class Intake {
     public void spin(double targetPower) {
         wheel.setPower(-targetPower);
     }
+    public void reverse() {
+        if (wheel.getDirection() == DcMotorSimple.Direction.FORWARD) {
+            wheel.setDirection(DcMotorSimple.Direction.REVERSE);
+        } else {
+            wheel.setDirection(DcMotorSimple.Direction.FORWARD);
+        }
+    }
 
 
     public void run(double manualPower) { // changed, formula was flawed

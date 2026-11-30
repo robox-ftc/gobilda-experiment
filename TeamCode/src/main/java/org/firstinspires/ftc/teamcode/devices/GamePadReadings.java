@@ -36,6 +36,8 @@ public class GamePadReadings {
     public boolean startWasPressed;
     public int direction1 = 1;
     public int direction2 = 1;
+    public boolean rotation1 = false;
+    public boolean rotation2 = false;
 
     public void update(Gamepad gamepad1, Gamepad gamepad2) {
         bButton = gamepad1.b || gamepad2.b;
@@ -44,6 +46,8 @@ public class GamePadReadings {
         yButton = gamepad1.y || gamepad2.y;
         direction1 *= gamepad1.startWasPressed() ? -1 : 1;
         direction2 *= gamepad2.startWasPressed() ? -1 : 1;
+        rotation1 = gamepad1.dpadLeftWasPressed() != rotation1;
+        rotation2 = gamepad2.dpadLeftWasPressed() != rotation2;
         leftBumper = gamepad1.left_bumper || gamepad2.left_bumper;
         rightBumper = gamepad1.right_bumper || gamepad2.right_bumper;
 
@@ -52,7 +56,7 @@ public class GamePadReadings {
         leftStickY = Math.abs(gamepad1.left_stick_y) >= Math.abs(gamepad2.left_stick_y) ?
                 gamepad1.left_stick_y * direction1 : gamepad2.left_stick_y * direction2;
         rightStickX = Math.abs(gamepad1.right_stick_x) >= Math.abs(gamepad2.right_stick_x) ?
-                gamepad1.right_stick_x : gamepad2.right_stick_x;
+                gamepad1.right_stick_x * (rotation1 ? 0.4 : 1) : gamepad2.right_stick_x * (rotation2 ? 0.4 : 1);
         rightStickY =  Math.abs(gamepad1.right_stick_y) >= Math.abs(gamepad2.right_stick_y) ?
                 gamepad1.right_stick_y : gamepad2.right_stick_y;
 

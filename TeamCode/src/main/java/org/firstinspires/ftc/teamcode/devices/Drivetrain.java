@@ -5,6 +5,7 @@ import static org.firstinspires.ftc.teamcode.utils.Utils.applyActions;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -15,6 +16,7 @@ import java.util.Arrays;
 public class Drivetrain {
 
     // Declare OpMode members.
+    private double ROTATION = 1;
     private DcMotorEx frontLeftDrive = null;
     private DcMotorEx frontRightDrive = null;
     private DcMotorEx rearLeftDrive = null;
@@ -49,6 +51,10 @@ public class Drivetrain {
     public void run(DrivetrainControls controls){
         setPowers(computeDriveTrainPower(controls));
     }
+    public void reverse() {
+        ROTATION *= -1;
+    }
+
     
     public void rotate(double power){
         DrivetrainControls dr = new DrivetrainControls(){{
@@ -71,10 +77,11 @@ public class Drivetrain {
     }
 
     private double[] computeDriveTrainPower(DrivetrainControls controls) {
-        double frontLeftPower  = controls.translationYPower + controls.translationXPower + controls.rotationPower;
-        double frontRightPower = -controls.translationYPower + controls.translationXPower + controls.rotationPower;
-        double rearLeftPower   = controls.translationYPower - controls.translationXPower + controls.rotationPower;
-        double rearRightPower  = -controls.translationYPower - controls.translationXPower + controls.rotationPower;
+        double rotPower = controls.rotationPower * ROTATION;
+        double frontLeftPower  = controls.translationYPower + controls.translationXPower + rotPower;
+        double frontRightPower = -controls.translationYPower + controls.translationXPower + rotPower;
+        double rearLeftPower   = controls.translationYPower - controls.translationXPower + rotPower;
+        double rearRightPower  = -controls.translationYPower - controls.translationXPower + rotPower;
 
         double maxPower = Math.max(Math.abs(frontLeftPower),
                 Math.max(Math.abs(frontRightPower), Math.max(Math.abs(rearLeftPower), Math.abs(rearRightPower))));
@@ -87,7 +94,7 @@ public class Drivetrain {
         }
         telemetry.addData("Translation-Forward:", controls.translationYPower);
         telemetry.addData("Translation-Strafe:", controls.translationXPower);
-        telemetry.addData("Rotation:", controls.rotationPower);
+        telemetry.addData("Rotation:", rotPower);
 
         return new double[]{frontLeftPower, frontRightPower, rearRightPower, rearLeftPower};
     }

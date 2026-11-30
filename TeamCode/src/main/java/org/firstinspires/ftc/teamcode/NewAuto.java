@@ -14,6 +14,7 @@ import org.firstinspires.ftc.teamcode.devices.Drivetrain;
 import org.firstinspires.ftc.teamcode.devices.DrivetrainControls;
 import org.firstinspires.ftc.teamcode.devices.Intake;
 import org.firstinspires.ftc.teamcode.devices.Launcher;
+import org.firstinspires.ftc.teamcode.devices.LauncherControls;
 import org.firstinspires.ftc.teamcode.devices.Ramp;
 import org.firstinspires.ftc.teamcode.devices.Task;
 import org.firstinspires.ftc.vision.VisionPortal;
@@ -31,14 +32,16 @@ public class NewAuto extends OpMode {
         SHOOT,
         INTAKE
     }
-    private static final double TOLERANCE = 1; // Arbitrary
+    private static final double TOLERANCE = 3; // Arbitrary
+    private static final double MAGNITUDE = 0.15;
     private static final int THRESHOLD = 10000; // Milliseconds before it checks the camera
     private static final double RTOLERANCE = 5; // Arbitrary
+    private boolean isRobot2 = false;
 
     // Tunable P
     private final double P = 1.0 / 100.0; // tuned so 100 inches away would lead to 100 percent power
     // Rotation Factor
-    private final double R = 2 * 12.0 / 360.0;
+    private final double R = 2 / 360.0;
     private boolean color = true; // default blue
 
     private Mode mode;
@@ -49,26 +52,21 @@ public class NewAuto extends OpMode {
     private Intake intake;
     private Ramp ramp;
     private Launcher launcher;
-    private DrivetrainControls controls;
+    private DrivetrainControls dControls;
+    private LauncherControls lControls;
     private Queue<Task> queue;
     private ElapsedTime timer;
-    private final Set<Integer> redID = new HashSet<>();
-    private final Set<Integer> blueID = new HashSet<>();
 
     @Override
     public void init() {
-        for (int i = 34; i < 38; i++) {
-            redID.add(i);
-        }
-        for (int i = 42; i < 46; i++) {
-            blueID.add(i);
-        }
         drivetrain = new Drivetrain(hardwareMap, telemetry, false);
-        controls = new DrivetrainControls();
+        dControls = new DrivetrainControls();
+        lControls = new LauncherControls();
         telemetry.addLine("Drivetrain initialized");
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        pinpoint.setOffsets(-5, 5, DistanceUnit.INCH);
+        pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        pinpoint.setOffsets(5, 5, DistanceUnit.INCH);
         pinpoint.resetPosAndIMU();
         try {
             launcher = new Launcher(hardwareMap, telemetry);
@@ -127,7 +125,7 @@ public class NewAuto extends OpMode {
             mode = Mode.PARK;
         }
         // Toggle auto
-        if (gamepad1.backWasPressed() || gamepad2.backWasPressed()) {
+        if (gamepad1.startWasPressed() || gamepad2.startWasPressed()) {
             switch (mode) {
                 case PARK:
                     mode = Mode.LEAVE;
@@ -147,6 +145,16 @@ public class NewAuto extends OpMode {
                     break;
             }
         }
+        if (gamepad1.backWasPressed() || gamepad2.backWasPressed()){
+            isRobot2 = !isRobot2;
+            intake.reverse();
+            drivetrain.reverse();
+            if (isRobot2) {
+                telemetry.addLine("Robot is: Robot 2");
+            } else {
+                telemetry.addLine("Robot is: Robot 1");
+            }
+        }
         telemetry.update();
     }
 
@@ -154,31 +162,44 @@ public class NewAuto extends OpMode {
     public void start() {
         switch (mode) {
             case LEAVE:
-                queue.add(new Task(1000, 2000, Task.Type.TRANSLATE, 0, 10)); // 7 inches to go forward
+                queue.add(new Task(1000, 2500, Task.Type.TRANSLATE, 0, 10)); // 7 inches to go forward
                 break;
             case PARK:
-                queue.add(new Task(1000, 2000, Task.Type.TRANSLATE, 0, 10));
+                queue.add(new Task(1000, 2500, Task.Type.TRANSLATE, 0, 10));
                 queue.add(new Task(11000, 12000, Task.Type.TRANSLATE, 0, -10));
                 break;
             case SHOOT:
-                queue.add(new Task(0, 1000, Task.Type.TRANSLATE, 0, 7)); // 7 inches forward
-                queue.add(new Task(1000, 6000, Task.Type.LAUNCH, 0.7, 2));
-                queue.add(new Task(6500, 7500, Task.Type.TRANSLATE, -15, 15)); // -20, 15 is 25 inches left and 15 inches forward
-                queue.add(new Task(9000, 10000, Task.Type.TRANSLATE, -10, 65)); // -30, 70 is 35 inches left and 70 inches forward
-                queue.add(new Task(10000, 11000, Task.Type.TRANSLATE, -25, 70)); // -35, 70 is 45 inches left and 70 inches forward
-                queue.add(new Task(14000, 15000, Task.Type.TRANSLATE, -30, 70)); // -40, 70 is 50 inches left and 70 inches forward
+                queue.add(new Task(0, 5000, Task.Type.LAUNCH, 0.8, 2));
+                queue.add(new Task(5000, 6000, Task.Type.TRANSLATE, 0, 10));
+                queue.add(new Task(6500, 9000, Task.Type.TRANSLATE, -30, 10));
+                queue.add(new Task(9500, 11000, Task.Type.TRANSLATE, -30, 0));
+                queue.add(new Task(11500, 12500, Task.Type.TRANSLATE, -20, 0));
+                queue.add(new Task(13000, 15000, Task.Type.TRANSLATE, -20, 35));
+                queue.add(new Task(15000, 17000, Task.Type.TRANSLATE, -20, 70));
+                queue.add(new Task(17500, 18500, Task.Type.TRANSLATE, -35, 70));
+                queue.add(new Task(19500, 20000, Task.Type.TRANSLATE, -25, 90));
+
+                queue.add(new Task(0, 1000, Task.Type.TRANSLATE, 0, 10)); // 7 inches forward
+                queue.add(new Task(1000, 6000, Task.Type.LAUNCH, 0.8, 2));
+                queue.add(new Task(6000, 7500, Task.Type.TRANSLATE, -25, 10)); // -20, 15 is 25 inches left and 15 inches forward
+                queue.add(new Task(7500, 8000, Task.Type.TRANSLATE, -20, 0)); // -30, 70 is 35 inches left and 70 inches forward
+                queue.add(new Task(8000, 8500, Task.Type.TRANSLATE, -40, 10)); // -35, 70 is 45 inches left and 70 inches forward
+                queue.add(new Task(8500, 10000, Task.Type.TRANSLATE, -30, 10)); // -35, 70 is 45 inches left and 70 inches forward
+                queue.add(new Task(10000, 12500, Task.Type.TRANSLATE, -40, 70)); // -40, 70 is 50 inches left and 70 inches forward
+                queue.add(new Task(13000, 13750, Task.Type.TRANSLATE, -30, 80)); // -40, 70 is 50 inches left and 70 inches forward
                 break;
             case INTAKE:
-                queue.add(new Task(0, 1000, Task.Type.TRANSLATE, 0, 7)); // 10 inches forward
-                queue.add(new Task(1000, 6000, Task.Type.LAUNCH, 0.7, 2));
-                queue.add(new Task(6500, 7500, Task.Type.TRANSLATE, -30, -5));
-                queue.add(new Task(8500, 9500, Task.Type.TRANSLATE, 5, -5));
-                queue.add(new Task(10000, 15000, Task.Type.LAUNCH, 0.7, 2));
-                queue.add(new Task(15500, 16500, Task.Type.TRANSLATE, -15, 15)); // -15, 15 is 20 inches left and 15 inches forward
-                queue.add(new Task(17000, 18000, Task.Type.TRANSLATE, -15, 60)); // -15, 60 is 20 inches left and 75 inches forward
-                queue.add(new Task(18500, 19000, Task.Type.TRANSLATE, -35, 70)); // -35, 85 is 35 inches left and 55                queue.add(new Task(15500, 16500, Task.Type.TRANSLATE, -15, 15)); // -15, 15 is 20 inches left and 15 inches forward
-                queue.add(new Task(17000, 18000, Task.Type.TRANSLATE, -15, 60)); // -15, 60 is 20 inches left and 75 inches forward
-                queue.add(new Task(18500, 19000, Task.Type.TRANSLATE, -35, 70)); // -35, 85 is 35 inches left and 55 inches forward
+                queue.add(new Task(0, 1000, Task.Type.TRANSLATE, 0, 10)); // 7 inches forward
+                queue.add(new Task(1000, 6000, Task.Type.LAUNCH, 0.8, 2));
+                queue.add(new Task(6000, 7500, Task.Type.TRANSLATE, -40, 10)); // -20, 15 is 25 inches left and 15 inches forward
+                queue.add(new Task(7500, 8000, Task.Type.TRANSLATE, -40, 0)); // -30, 70 is 35 inches left and 70 inches forward
+                queue.add(new Task(8000, 8500, Task.Type.TRANSLATE, -40, 10)); // -35, 70 is 45 inches left and 70 inches forward
+                queue.add(new Task(8500, 10000, Task.Type.TRANSLATE, 0, 10)); // -35, 70 is 45 inches left and 70 inches forward
+                queue.add(new Task(10000, 11000, Task.Type.LAUNCH, 0.8, 2));
+                queue.add(new Task(11000, 12000, Task.Type.TRANSLATE, -25, 10)); // -35, 70 is 45 inches left and 70 inches forward
+                queue.add(new Task(12000, 13500, Task.Type.TRANSLATE, -25, 70)); // -40, 70 is 50 inches left and 70 inches forward
+                queue.add(new Task(13500, 14000, Task.Type.TRANSLATE, -40, 70)); // -40, 70 is 50 inches left and 70 inches forward
+                queue.add(new Task(14000, 14500, Task.Type.TRANSLATE, -30, 80)); // -40, 70 is 50 inches left and 70 inches forward
                 break;
         }
         timer.reset();
@@ -187,9 +208,9 @@ public class NewAuto extends OpMode {
 
     @Override
     public void loop() {
-        controls.translationXPower = 0;
-        controls.translationYPower = 0;
-        controls.rotationPower = 0;
+        dControls.translationXPower = 0;
+        dControls.translationYPower = 0;
+        dControls.rotationPower = 0;
 
         pinpoint.update();
         double x = pinpoint.getPosX(DistanceUnit.INCH);
@@ -202,15 +223,15 @@ public class NewAuto extends OpMode {
                 switch (task.type) {
                     case TRANSLATE:
                         double errorX = task.target - x; // Corrected logic
-                        double errorY = y + task.target2;
+                        double errorY = task.target2 - y;
                         // square distance, unlikely it'll reach the end of the task
                         if (Math.hypot(errorX, errorY) <= TOLERANCE || timer.milliseconds() > task.end) {
-                            controls.translationXPower = 0;
-                            controls.translationYPower = 0;
+                            dControls.translationXPower = 0;
+                            dControls.translationYPower = 0;
                             queue.remove();
                         } else {
-                            controls.translationXPower = clamp(errorX);
-                            controls.translationYPower = clamp(errorY);
+                            dControls.translationXPower = Math.copySign(MAGNITUDE, errorX);
+                            dControls.translationYPower = Math.copySign(MAGNITUDE, errorY);
                         }
                         if (intake != null) {
                             intake.spin(1);
@@ -218,14 +239,12 @@ public class NewAuto extends OpMode {
                         break;
                     case ROTATE:
                         double error = task.target + heading;
-                        if (error > 180) error -= 360;
-                        if (error < -180) error += 360;
                         // Try to avoid the robot turning more than 360
                         if (Math.abs(error) <= RTOLERANCE || timer.milliseconds() > task.end) {
-                            controls.rotationPower = 0;
+                            dControls.rotationPower = 0;
                             queue.remove();
                         } else {
-                            controls.rotationPower = clamp(error * R);
+                            dControls.rotationPower = clamp(error * R);
                         }
                         if (intake != null) {
                             intake.spin(0);
@@ -233,50 +252,47 @@ public class NewAuto extends OpMode {
                         break;
                     case LAUNCH:
                         if (timer.milliseconds() > task.end) {
+                            ramp.spin(0);
+                            launcher.abort();
                             queue.remove();
                             break;
                         }
-                        if (timer.milliseconds() > THRESHOLD && aprilTag != null) {
-                            AprilTagDetection target = null;
-                            try {
-                                ArrayList<AprilTagDetection> currentDetections = aprilTag.getDetections();
-                                for (AprilTagDetection detection : currentDetections) {
-                                    if (detection.ftcPose != null) {
-                                        target = detection;
-                                        break;
-                                    }
+                        double d = Double.MAX_VALUE;
+                        try {
+                            ArrayList<AprilTagDetection> currentDetections = aprilTag.getDetections();
+                            for (AprilTagDetection detection : currentDetections) {
+                                if (detection.ftcPose != null) {
+                                    d = Math.min(d, detection.ftcPose.x);
                                 }
-                            } catch (Exception ignored) {}
-                            if (target == null) { // extra, redundant but useful in case code changes
-                                break;
                             }
+                        } catch (Exception ignored) {
+//                            d = 0;
                         }
-                        if (intake != null && launcher != null) {
-                            int phase = launcherPhase(task, timer.milliseconds());
-                            if (phase == 0) {
-                                launcher.spinToFraction(task.target);
-                                ramp.spin(0);
-                            } else if (phase <= task.target2) {
-                                launcher.spinToFraction(task.target);
-                                ramp.spin(1);
+                        if (intake != null && launcher != null && timer.milliseconds() > THRESHOLD && aprilTag != null) {
+                            lControls.wheelPower = 1;
+                            if (launcher.getLeftWheelRPM() / Launcher.LAUNCHER_MAX_VELOCITY_RPM > task.target) {
+                                lControls.wheelPower = task.target;
+                                lControls.rampPower = 1;
+                                intake.run(1);
                             } else {
-                                launcher.abort();
+//                                dControls.translationXPower = clamp(d * TOLERANCE);
                             }
-                        } else {
-                            queue.remove();
+                            launcher.run(lControls);
+                            ramp.run(lControls);
                         }
-                        break;
                     default:
-                        controls.translationXPower = 0;
-                        controls.translationYPower = 0;
-                        controls.rotationPower = 0;
+                        dControls.translationXPower = 0;
+                        dControls.translationYPower = 0;
+                        dControls.rotationPower = 0;
+                        ramp.spin(0);
+                        launcher.abort();
                         break;
                 }
             }
         } else {
-            controls.translationXPower = 0;
-            controls.translationYPower = 0;
-            controls.rotationPower = 0;
+            dControls.translationXPower = 0;
+            dControls.translationYPower = 0;
+            dControls.rotationPower = 0;
             if (intake != null) {
                 intake.spin(0);
             }
@@ -284,7 +300,7 @@ public class NewAuto extends OpMode {
                 launcher.abort();
             }
         }
-        if (drivetrain != null) drivetrain.run(controls);
+        if (drivetrain != null) drivetrain.run(dControls);
 
         telemetry.addData("Current X", x);
         telemetry.addData("Current Y", y);
@@ -293,18 +309,9 @@ public class NewAuto extends OpMode {
         telemetry.update();
     }
 
-    private int launcherPhase(Task task, double time) {
-        try {
-            int begin = task.begin;
-            int end = task.end;
-            int shots = (int) (task.target2) + 1; // +1 because of time needed to spin up, could be an int also
-            return Math.min(shots, (int) ((time - begin) * shots / (end - begin)));
-        } catch (Exception e) {
-            return (int) (task.target2 + 1); // end
-        }
-    }
-
     private double clamp(double error) {
-        return Math.min(Math.max(error * P, -0.5), 0.5);
+        if (error > 180) error -= 360;
+        if (error < -180) error += 360;
+        return Math.min(Math.max(error * P, -MAGNITUDE), MAGNITUDE);
     }
 }

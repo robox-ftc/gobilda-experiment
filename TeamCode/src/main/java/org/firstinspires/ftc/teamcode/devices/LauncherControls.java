@@ -8,8 +8,6 @@ public class LauncherControls {
     public static final double TARGET_FRACTION = 0.6;
     public double wheelPower;
     public double rampPower;
-    public double intake;
-
     public LauncherControls() {
         this.wheelPower = 0.0;
         this.rampPower = 0.0;
@@ -30,16 +28,11 @@ public class LauncherControls {
         controls.wheelPower = newReadings.leftTrigger;
         if (newReadings.rightBumper) {
             controls.rampPower = 1;
-            controls.intake = 1;
         } else if (newReadings.bButton) {
-            controls.wheelPower = -0.5;
-            controls.rampPower = -0.7;
-            controls.intake = -0.7;
+            controls.wheelPower = -TARGET_FRACTION;
+            controls.rampPower = -TARGET_FRACTION;
         } else {
             controls.wheelPower *= TARGET_FRACTION;
-        }
-        if (newReadings.xButton) {
-            controls.rampPower = 1;
         }
         return controls;
     }
