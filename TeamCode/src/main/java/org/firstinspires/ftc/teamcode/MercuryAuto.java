@@ -146,7 +146,7 @@ public class MercuryAuto extends OpMode {
     @Override
     public void start() {
         if (autoMode == null) {
-            autoMode = MercuryAuto.AutoMode.Leave;
+            autoMode = MercuryAuto.AutoMode.Park;
         }
         
         switch (autoMode) {
