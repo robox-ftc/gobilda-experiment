@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.devices.Drivetrain;
 import org.firstinspires.ftc.teamcode.devices.DrivetrainControls;
 import org.firstinspires.ftc.teamcode.devices.Intake;
 import org.firstinspires.ftc.teamcode.devices.Launcher;
+import org.firstinspires.ftc.teamcode.devices.PinpointSetup;
 import org.firstinspires.ftc.teamcode.devices.Ramp;
 import org.firstinspires.ftc.teamcode.devices.Task;
 import org.firstinspires.ftc.teamcode.devices.Turret;
@@ -51,7 +52,7 @@ public class BIOBUZZBackup extends OpMode {
         Launch,
         LaunchAndPark,
     }
-    AutoMode autoMode = AutoMode.Leave;
+    AutoMode autoMode = null;
     @Override
     public void init() {
         drivetrain = new Drivetrain(hardwareMap, telemetry, false);
@@ -95,51 +96,39 @@ public class BIOBUZZBackup extends OpMode {
     public void init_loop() {
         if (!SideSelected) {
             if (gamepad1.aWasPressed() || gamepad2.aWasPressed()) {
-                telemetry.addLine("Hive Side is Selected");
                 HiveSide = true;
                 SideSelected = true;
             }
             if ((gamepad1.bWasPressed() || gamepad2.bWasPressed()) && !SideSelected) {
-                // Probably unnecessary as it only prevents two sides from being selected if two buttons are pressed simultaneously
-                telemetry.addLine("Wall Side is Selected");
                 HiveSide = false;
                 SideSelected = true;
             }
-        }
-        else {
+        } else if (SideSelected) {
             if (gamepad1.aWasPressed() || gamepad2.aWasPressed()) {
-                telemetry.addLine("Leave is Selected");
-                autoMode = AutoMode.Leave;
-            }
-            if (gamepad1.bWasPressed() || gamepad2.bWasPressed()) {
-                telemetry.addLine("Park is Selected");
-                autoMode = AutoMode.Park;
-            }
-            if (gamepad1.xWasPressed() || gamepad2.xWasPressed()) {
-                telemetry.addLine("Launch is Selected");
-                autoMode = AutoMode.Launch;
-            }
-            if (gamepad1.yWasPressed() || gamepad2.yWasPressed()) {
-                telemetry.addLine("LaunchAndPark is Selected");
-                autoMode = AutoMode.LaunchAndPark;
-            }
-            if (gamepad1.rightBumperWasPressed() || gamepad2.rightBumperWasPressed()) {
+                autoMode = BIOBUZZBackup.AutoMode.Leave;
+            } else if (gamepad1.bWasPressed() || gamepad2.bWasPressed()) {
+                autoMode = BIOBUZZBackup.AutoMode.Park;
+            } else if (gamepad1.xWasPressed() || gamepad2.xWasPressed()) {
+                autoMode = BIOBUZZBackup.AutoMode.Launch;
+            } else if (gamepad1.yWasPressed() || gamepad2.yWasPressed()) {
+                autoMode = BIOBUZZBackup.AutoMode.LaunchAndPark;
+            } else if (gamepad1.rightBumperWasPressed() || gamepad2.rightBumperWasPressed()) {
                 SideSelected = false;
+                autoMode = null;
             }
         }
-//        if (SideSelected && !OdometrySelected) {
-//            if (gamepad1.leftBumperWasPressed() || gamepad2.leftBumperWasPressed()) {
-//                telemetry.addLine("Pinpoint is enabled");
-//                OdometrySelected = true;
-//                PinpointUsed = true;
-//            }
-//            if (gamepad1.rightBumperWasPressed() || gamepad2.rightBumperWasPressed()) {
-//                telemetry.addLine("Pinpoint is disabled");
-//                OdometrySelected = true;
-//                PinpointUsed = false;
-//            }
-//        }
-        telemetry.update();
+        if (SideSelected) {
+            telemetry.addLine(HiveSide ? "Hive Side is Selected" : "Wall Side is Selected");
+        } else {
+            telemetry.addLine("Select Side; A=Hive, B=Wall");
+        }
+
+        if (autoMode != null) {
+            telemetry.addLine(autoMode + " is Selected");
+            telemetry.addLine("RB to reset");
+        } else {
+            telemetry.addLine("Select Auto Mode; A=Leave, B=Park, X=Launch, Y=Launch And Park, LB=Intake");
+        }
     }
     @Override
     public void start() {
@@ -156,9 +145,11 @@ public class BIOBUZZBackup extends OpMode {
                 if (HiveSide) {
                     queue.add(new Task(0, 1000, Task.Type.TRANSLATE, -0.5, 0.5));
                     queue.add(new Task(0, 1500, Task.Type.TRANSLATE, 0, 0.5));
-                    queue.add(new Task(0, 1300, Task.Type.TRANSLATE, -0.5, 0));
+                    queue.add(new Task(0, 2000, Task.Type.TRANSLATE, -0.25, 0));
+                    queue.add(new Task(0, 200, Task.Type.TRANSLATE, 0.5, 0));
                 } else {
                     queue.add(new Task(0, 500, Task.Type.TRANSLATE, 0.5, 0));
+                    queue.add(new Task(0, 130, Task.Type.TRANSLATE, 0, 0.5));
                 }
                 break;
 
@@ -176,8 +167,9 @@ public class BIOBUZZBackup extends OpMode {
                 if (HiveSide) {
                     queue.add(new Task(0, 6500, Task.Type.LAUNCH, 0.9, 3500)); //Power and spin-up time
                     queue.add(new Task(0, 1000, Task.Type.TRANSLATE, -0.5, 0.1));
-                    queue.add(new Task(0, 2100, Task.Type.TRANSLATE, 0, 0.5));
-                    queue.add(new Task(0, 1300, Task.Type.TRANSLATE, -0.5, 0));
+                    queue.add(new Task(0, 2300, Task.Type.TRANSLATE, 0, 0.5));
+                    queue.add(new Task(0, 2000, Task.Type.TRANSLATE, -0.25, 0));
+                    queue.add(new Task(0, 200, Task.Type.TRANSLATE, 0.5, 0));
                 } else {
                     queue.add(new Task(0, 500, Task.Type.TRANSLATE, 0, 0.5));
                     queue.add(new Task(0, 1800, Task.Type.TRANSLATE, 0.75, 0)); //Motor power
@@ -218,7 +210,6 @@ public class BIOBUZZBackup extends OpMode {
                     if (timer.milliseconds() > task.end) {
                         controls.translationXPower = 0;
                         controls.translationYPower = 0;
-                        intake.spin(1);
                         queue.remove();
                         TaskStarted = false;
                     } else {
