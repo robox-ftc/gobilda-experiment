@@ -177,7 +177,7 @@ public class NewAuto extends OpMode {
                 queue.add(new Task(13000, 15000, Task.Type.TRANSLATE, -20, 35));
                 queue.add(new Task(15000, 17000, Task.Type.TRANSLATE, -20, 70));
                 queue.add(new Task(17500, 18500, Task.Type.TRANSLATE, -35, 70));
-                queue.add(new Task(19500, 20000, Task.Type.TRANSLATE, -25, 90));
+                queue.add(new Task(19500, 20000, Task.Type.TRANSLATE, -25, 70));
 
                 queue.add(new Task(0, 1000, Task.Type.TRANSLATE, 0, 10)); // 7 inches forward
                 queue.add(new Task(1000, 6000, Task.Type.LAUNCH, 0.8, 2));
