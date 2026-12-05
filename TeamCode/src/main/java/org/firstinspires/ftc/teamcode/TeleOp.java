@@ -38,7 +38,7 @@ public class TeleOp extends OpMode {
     private boolean isRobot2 = false;
     private final double TOLERANCE = 0.1;
     private final double DISTANCE = 50.0;
-    private final double DISTANCE_TOLERANCE = 1.0 / 50;
+    private final double DISTANCE_TOLERANCE = 1.0 / 30;
     private double SHOOTING_FRACTION = 0.5; // a bit lower
     private boolean color = true; // true: blue, false: red
     private int padOneDirection = 1;
@@ -85,7 +85,7 @@ public class TeleOp extends OpMode {
                     .setDrawCubeProjection(true)
                     .setDrawTagOutline(true)
                     .setCameraPose(
-                            new Position(DistanceUnit.INCH, 5, 5, 14, time),
+                            new Position(DistanceUnit.INCH, 0, 5, 14, time),
                             new YawPitchRollAngles(AngleUnit.DEGREES, 0, 50, 0, time))
                     .build();
             visionPortal = new VisionPortal.Builder()
@@ -114,19 +114,19 @@ public class TeleOp extends OpMode {
             telemetry.addLine("Team RED is selected.");
         }
         if (gamepad1.dpadUpWasPressed() || gamepad2.dpadUpWasPressed()) {
-            SHOOTING_FRACTION *= 1.05;
-            telemetry.addLine("Power increased by 5%, is currently: " + SHOOTING_FRACTION);
+            SHOOTING_FRACTION *= 1.02;
+            telemetry.addLine("Power increased by 2%, is currently: " + SHOOTING_FRACTION);
         }
         if (gamepad1.dpadDownWasPressed() || gamepad2.dpadDownWasPressed()) {
-            SHOOTING_FRACTION /= 1.05;
-            telemetry.addLine("Power decreased by 5%, is currently: " + SHOOTING_FRACTION);
+            SHOOTING_FRACTION /= 1.02;
+            telemetry.addLine("Power decreased by 2%, is currently: " + SHOOTING_FRACTION);
         }
         if (gamepad1.backWasPressed() || gamepad2.backWasPressed()){
             isRobot2 = !isRobot2;
             intake.reverse();
             drivetrain.reverse();
             if (isRobot2) {
-                SHOOTING_FRACTION = 0.3;
+                SHOOTING_FRACTION = 0.27;
                 telemetry.addLine("Robot is: Robot 2");
             } else {
                 SHOOTING_FRACTION = 0.5;
@@ -157,8 +157,10 @@ public class TeleOp extends OpMode {
                 intake.reverse();
                 drivetrain.reverse();
                 if (isRobot2) {
+                    SHOOTING_FRACTION = 0.27;
                     telemetry.addLine("Robot is: Robot 2");
                 } else {
+                    SHOOTING_FRACTION = 0.5;
                     telemetry.addLine("Robot is: Robot 1");
                 }
             }
@@ -226,22 +228,24 @@ public class TeleOp extends OpMode {
             } catch (Exception ignored) {}
         }
         if (gamepad1.dpadUpWasPressed() || gamepad2.dpadUpWasPressed()) {
-            SHOOTING_FRACTION *= 1.05;
-            telemetry.addLine("Power increased by 5%, is currently: " + SHOOTING_FRACTION);
+            SHOOTING_FRACTION *= 1.02;
+            telemetry.addLine("Power increased by 2%, is currently: " + SHOOTING_FRACTION);
         }
         if (gamepad1.dpadDownWasPressed() || gamepad2.dpadDownWasPressed()) {
-            SHOOTING_FRACTION /= 1.05;
-            telemetry.addLine("Power decreased by 5%, is currently: " + SHOOTING_FRACTION);
+            SHOOTING_FRACTION /= 1.02;
+            telemetry.addLine("Power decreased by 2%, is currently: " + SHOOTING_FRACTION);
         }
         if (gamePadReading.leftBumper) {
-            launcherControls.wheelPower = SHOOTING_FRACTION + TOLERANCE;
+            launcherControls.wheelPower = SHOOTING_FRACTION * 1.5;
             if (launcher.getLeftWheelRPM() / Launcher.LAUNCHER_MAX_VELOCITY_RPM > SHOOTING_FRACTION) {
                 launcherControls.wheelPower = SHOOTING_FRACTION;
                 launcherControls.rampPower = 1;
                 intakePower = 1;
             } else {
-                driveControls.translationXPower = clamp(d * TOLERANCE);
+                driveControls.translationXPower = Math.abs(clamp(d * TOLERANCE)) > TOLERANCE ? clamp(d * TOLERANCE) : driveControls.translationXPower;
             }
+            telemetry.addData("RPM: ", launcher.getLeftWheelRPM());
+            telemetry.addData("Power: ", launcherControls.wheelPower);
             ramp.run(launcherControls);
             launcher.run(launcherControls);
         } else {
@@ -269,7 +273,7 @@ public class TeleOp extends OpMode {
     }
 
     public double clamp(double x) {
-        if (Math.abs(x / 2.0) < TOLERANCE) {
+        if (Math.abs(x) < TOLERANCE) {
             return 0;
         }
         return Math.max(Math.min(x, 1), -1);
