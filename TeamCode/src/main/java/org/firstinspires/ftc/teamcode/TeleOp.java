@@ -126,7 +126,7 @@ public class TeleOp extends OpMode {
             intake.reverse();
             drivetrain.reverse();
             if (isRobot2) {
-                SHOOTING_FRACTION = 0.5;
+                SHOOTING_FRACTION = 0.3;
                 telemetry.addLine("Robot is: Robot 2");
             } else {
                 SHOOTING_FRACTION = 0.5;
@@ -234,7 +234,7 @@ public class TeleOp extends OpMode {
             telemetry.addLine("Power decreased by 5%, is currently: " + SHOOTING_FRACTION);
         }
         if (gamePadReading.leftBumper) {
-            launcherControls.wheelPower = 1;
+            launcherControls.wheelPower = SHOOTING_FRACTION + TOLERANCE;
             if (launcher.getLeftWheelRPM() / Launcher.LAUNCHER_MAX_VELOCITY_RPM > SHOOTING_FRACTION) {
                 launcherControls.wheelPower = SHOOTING_FRACTION;
                 launcherControls.rampPower = 1;

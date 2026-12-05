@@ -144,7 +144,7 @@ public class Auto extends OpMode {
                 queue.add(new Task(11000, 12000, Task.Type.TRANSLATE, 0, -0.05));
                 break;
             case SHOOT:
-                queue.add(new Task(0, 5000, Task.Type.LAUNCH, 0.8, 2));
+                queue.add(new Task(0, 5000, Task.Type.LAUNCH, 0.8/P, 2));
                 queue.add(new Task(5000, 5500, Task.Type.TRANSLATE, 0, 0.1));
                 queue.add(new Task(6000, 8500, Task.Type.TRANSLATE, -0.1, 0));
                 queue.add(new Task(9000, 9500, Task.Type.TRANSLATE, 0, -0.1));
@@ -154,7 +154,7 @@ public class Auto extends OpMode {
                 queue.add(new Task(14250, 15000, Task.Type.TRANSLATE, 0.1, 0));
                 break;
             case INTAKE:
-                queue.add(new Task(0, 5000, Task.Type.LAUNCH, 0.8, 2));
+                queue.add(new Task(0, 5000, Task.Type.LAUNCH, 0.8/P, 2));
                 queue.add(new Task(5500, 6000, Task.Type.ROTATE, 0.1, 0));
                 queue.add(new Task(5500, 7000, Task.Type.TRANSLATE, -0.75, -0.2));
                 queue.add(new Task(7500, 8000, Task.Type.ROTATE, -0.1, 0));
